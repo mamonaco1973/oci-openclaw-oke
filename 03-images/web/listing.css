@@ -1,0 +1,13 @@
+/* Folder listing, in the colors of the other pages. */
+body { margin: 2rem auto; max-width: 60rem; padding: 0 1.5rem;
+       background: #1e1e1e; color: #ccc;
+       font: 15px/1.5 system-ui, "Segoe UI", sans-serif; }
+h1 { font-size: 1.1rem; font-weight: 500; color: #eee;
+     overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .45rem .6rem; text-align: left;
+         border-bottom: 1px solid #333; }
+th:nth-child(n+2), td:nth-child(n+2) { color: #999; white-space: nowrap; }
+tr:hover td { background: #262626; }
+a { color: #4daafc; text-decoration: none; }
+a:hover { text-decoration: underline; }

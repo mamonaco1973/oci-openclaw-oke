@@ -1,0 +1,36 @@
+# ==============================================================================
+# kustomization.yaml - Calico, for network policies only
+# ------------------------------------------------------------------------------
+# Oracle's network plugin gives pods their addresses but ignores network
+# policies. Calico enforces them. These are the changes Oracle's guide asks for,
+# made to Calico's own manifest:
+# https://docs.oracle.com/en-us/iaas/Content/ContEng/Tasks/contengsettingupcalico.htm
+#
+# The version is the one Oracle tested with Kubernetes 1.36. Change both together
+# (../oke.tf).
+# ==============================================================================
+
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - https://raw.githubusercontent.com/projectcalico/calico/v3.32.0/manifests/calico-policy-only.yaml
+
+patches:
+  - path: calico-node.yaml
+  # A cache for clusters of a hundred servers or more.
+  - patch: |
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: calico-typha, namespace: kube-system}
+  - patch: |
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata: {name: calico-typha, namespace: kube-system}
+  - patch: |
+      $patch: delete
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata: {name: calico-typha, namespace: kube-system}

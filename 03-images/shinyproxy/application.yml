@@ -1,0 +1,196 @@
+# ==============================================================================
+# application.yml - ShinyProxy Configuration
+# ------------------------------------------------------------------------------
+# Purpose:
+#   - Authenticate users against the mini-AD domain over LDAP.
+#   - Launch one pod per user session in the OKE cluster.
+#   - Proxy the browser (HTTP + WebSocket) to that pod's IP.
+#
+# Configuration Model:
+#   This file is baked into the image and is identical for every deployment.
+#   Everything environment-specific arrives as ${...} placeholders, which
+#   Spring resolves from the ShinyProxy pod's environment (see 05-shinyproxy).
+#   The Kubernetes object names below (the "nfs" claim, the "ldap-bind"
+#   secret) are fixed by 05-shinyproxy.
+# ==============================================================================
+
+server:
+  # The load balancer terminates TLS. Without this, ShinyProxy builds its
+  # redirects (e.g. to /login) as http:// and the browser bounces off port 80.
+  forward-headers-strategy: native
+  servlet:
+    session:
+      cookie:
+        secure: true
+
+proxy:
+  title: AI Agent Workspace
+  port: 8080
+  landing-page: /
+
+  # ----------------------------------------------------------------------------
+  # Look and feel
+  # ----------------------------------------------------------------------------
+  # Templates found here replace ShinyProxy's own; anything missing falls back
+  # to the stock page. /assets/** is served from <template-path>/assets.
+  # See templates/ in this directory.
+  template-path: /opt/shinyproxy/templates/theme
+  favicon-path: /opt/shinyproxy/templates/theme/assets/favicon.svg
+
+  # ----------------------------------------------------------------------------
+  # Session lifetime
+  # ----------------------------------------------------------------------------
+  # The ShinyProxy page sends heartbeats while the tab is open. A session is
+  # reclaimed 30 minutes after the last one (tab closed, laptop asleep), and
+  # in any case after 12 hours, so no session pod runs forever.
+  heartbeat-rate: 10000
+  heartbeat-timeout: 1800000
+  default-proxy-max-lifetime: 720
+
+  # app-admins see every running session under /admin.
+  admin-groups: app-admins
+
+  # ----------------------------------------------------------------------------
+  # Authentication - LDAP against Samba AD
+  # ----------------------------------------------------------------------------
+  # Searches are scoped to CN=Users: searching from the domain root makes AD
+  # return referrals (DomainDnsZones, ForestDnsZones) that Spring LDAP reports
+  # as a failed login. Samba accepts plain simple binds here because the
+  # mini-AD module sets "ldap server require strong auth = no".
+  authentication: ldap
+  ldap:
+    url: "${LDAP_URL}/${LDAP_BASE_DN}"
+    user-search-base: CN=Users
+    user-search-filter: "(&(objectClass=user)(sAMAccountName={0}))"
+    group-search-base: CN=Users
+    group-search-filter: "(&(objectClass=group)(member={0}))"
+    manager-dn: ${LDAP_BIND_DN}
+    manager-password: ${LDAP_BIND_PASSWORD}
+
+  # ----------------------------------------------------------------------------
+  # Container backend - Kubernetes (OKE)
+  # ----------------------------------------------------------------------------
+  # ShinyProxy runs inside the cluster, so it uses its service account and
+  # reaches session pods directly on their pod IPs (internal-networking).
+  # Sessions run in the "sessions" node pool (8 vCPU nodes, 04-oke/
+  # node_pools.tf), which they reach with this selector and the toleration in
+  # the pod patches below. A session that needs a new node waits for OKE to
+  # launch one and pull a ~1 GB image; give it ten minutes.
+  container-backend: kubernetes
+  # How long to wait for the app to answer once its pod is running. OpenClaw
+  # takes 20 to 40 seconds; the default is 20.
+  container-wait-time: 180000
+  kubernetes:
+    internal-networking: true
+    namespace: ${SESSION_NAMESPACE}
+    image-pull-policy: IfNotPresent
+    node-selector: openclaw/pool=sessions
+    pod-wait-time: 600000
+
+  # ----------------------------------------------------------------------------
+  # Apps
+  # ----------------------------------------------------------------------------
+  # Each spec is one tile on the landing page. access-groups decides who sees
+  # it. Each user may run one session of each app.
+  #
+  # Requests equal limits, so every session gets guaranteed CPU and memory.
+  #
+  # The pod patches, shared by every spec:
+  #   - mount the file share claim at /home (its home/ directory) and /nfs (its
+  #     root);
+  #     ShinyProxy's own container-volumes would be hostPath volumes
+  #   - tolerate the sessions node pool's taint
+  #   - keep the namespace's service account token out of the pod, so the
+  #     user has no credentials for the Kubernetes API
+  #   - allow 60 seconds to stop, so OpenClaw can save its chats
+  #   - stop the autoscaler from evicting a live session to save a node
+  #
+  # LDAP_BIND_PASSWORD is a secretKeyRef: ShinyProxy puts a reference to the
+  # ldap-bind secret in the pod spec, never the value.
+  specs:
+    - id: openclaw
+      display-name: OpenClaw
+      description: Your own AI agent
+      access-groups: openclaw-users
+      container-image: ${OPENCLAW_IMAGE}
+      container-cpu-request: 2
+      container-cpu-limit: 2
+      container-memory-request: 4Gi
+      container-memory-limit: 4Gi
+      container-env:
+        LDAP_URL: ${LDAP_URL}
+        LDAP_BASE_DN: ${LDAP_BASE_DN}
+        LDAP_BIND_DN: ${LDAP_BIND_DN}
+        LDAP_BIND_PASSWORD: secretKeyRef:ldap-bind:password
+        PUBLIC_ORIGIN: ${PUBLIC_ORIGIN}
+        LITELLM_URL: ${LITELLM_URL}
+        LITELLM_KEY: secretKeyRef:litellm-key:key
+        MODELS_B64: ${MODELS_B64}
+        PRIMARY_ALIAS: ${PRIMARY_ALIAS}
+      kubernetes-pod-patches: &session-patches |
+        - op: add
+          path: /spec/volumes
+          value:
+            - name: nfs
+              persistentVolumeClaim:
+                claimName: nfs
+        - op: add
+          path: /spec/containers/0/volumeMounts
+          value:
+            - name: nfs
+              mountPath: /home
+              subPath: home
+            - name: nfs
+              mountPath: /nfs
+        - op: add
+          path: /spec/tolerations
+          value:
+            - key: shinyproxy/session
+              operator: Equal
+              value: "true"
+              effect: NoSchedule
+        - op: add
+          path: /spec/terminationGracePeriodSeconds
+          value: 60
+        - op: add
+          path: /spec/automountServiceAccountToken
+          value: false
+        - op: add
+          path: /metadata/annotations/cluster-autoscaler.kubernetes.io~1safe-to-evict
+          value: "false"
+      port: 8080
+
+    - id: web
+      display-name: Web Pages
+      description: Browse your home folder and open the pages your agent made
+      access-groups: openclaw-users
+      container-image: ${WEB_IMAGE}
+      container-cpu-request: 250m
+      container-cpu-limit: 250m
+      container-memory-request: 256Mi
+      container-memory-limit: 256Mi
+      container-env:
+        LDAP_URL: ${LDAP_URL}
+        LDAP_BASE_DN: ${LDAP_BASE_DN}
+        LDAP_BIND_DN: ${LDAP_BIND_DN}
+        LDAP_BIND_PASSWORD: secretKeyRef:ldap-bind:password
+        PUBLIC_ORIGIN: ${PUBLIC_ORIGIN}
+      kubernetes-pod-patches: *session-patches
+      port: 8080
+
+    - id: vscode
+      display-name: VS Code
+      description: Open and edit what your agent made
+      access-groups: vscode-users
+      container-image: ${VSCODE_IMAGE}
+      container-cpu-request: 1
+      container-cpu-limit: 1
+      container-memory-request: 4Gi
+      container-memory-limit: 4Gi
+      container-env:
+        LDAP_URL: ${LDAP_URL}
+        LDAP_BASE_DN: ${LDAP_BASE_DN}
+        LDAP_BIND_DN: ${LDAP_BIND_DN}
+        LDAP_BIND_PASSWORD: secretKeyRef:ldap-bind:password
+      kubernetes-pod-patches: *session-patches
+      port: 8080

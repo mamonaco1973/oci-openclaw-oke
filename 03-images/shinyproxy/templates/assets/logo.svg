@@ -1,0 +1,70 @@
+<!-- The OpenClaw mascot (from the OpenClaw project) as a secret agent: the
+     glasses and bow tie are this lab's. -->
+<svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="lobster-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff4d4d"/>
+      <stop offset="100%" stop-color="#991b1b"/>
+    </linearGradient>
+    <clipPath id="lenses">
+      <path d="M29 28 H57 V37 C57 46 51 49 43 49 C34 49 29 45 29 37Z"/>
+      <path d="M63 28 H91 V37 C91 45 86 49 77 49 C69 49 63 46 63 37Z"/>
+    </clipPath>
+  </defs>
+  <!-- SMIL, not CSS: Chromium/Safari only run declarative SMIL inside <img>-loaded
+       SVGs, and every app surface loads this file via <img src>. Mirrors the
+       openclaw.ai hero mascot keyframes (float 4s, wiggle 2s, blink 3s, snap 4s). -->
+  <g>
+    <animateTransform attributeName="transform" type="translate" additive="sum"
+      values="0 0; 0 -5; 0 0" keyTimes="0; 0.5; 1" dur="4s" repeatCount="indefinite"
+      calcMode="spline" keySplines="0.42 0 0.58 1; 0.42 0 0.58 1"/>
+    <!-- Body -->
+    <path d="M60 10 C30 10 15 35 15 55 C15 75 30 95 45 100 L45 110 L55 110 L55 100 C55 100 60 102 65 100 L65 110 L75 110 L75 100 C90 95 105 75 105 55 C105 35 90 10 60 10Z" fill="url(#lobster-gradient)"/>
+    <!-- Left Claw (hinges on its body-facing edge) -->
+    <path d="M20 45 C5 40 0 50 5 60 C10 70 20 65 25 55 C28 48 25 45 20 45Z" fill="url(#lobster-gradient)">
+      <animateTransform attributeName="transform" type="rotate"
+        values="0 26 53; 0 26 53; -8 26 53; 0 26 53; 0 26 53" keyTimes="0; 0.85; 0.9; 0.95; 1"
+        dur="4s" repeatCount="indefinite"
+        calcMode="spline" keySplines="0.42 0 0.58 1; 0.42 0 0.58 1; 0.42 0 0.58 1; 0.42 0 0.58 1"/>
+    </path>
+    <!-- Right Claw (snaps 0.2s after the left) -->
+    <path d="M100 45 C115 40 120 50 115 60 C110 70 100 65 95 55 C92 48 95 45 100 45Z" fill="url(#lobster-gradient)">
+      <animateTransform attributeName="transform" type="rotate"
+        values="0 94 53; 0 94 53; -8 94 53; 0 94 53; 0 94 53" keyTimes="0; 0.85; 0.9; 0.95; 1"
+        dur="4s" begin="0.2s" repeatCount="indefinite"
+        calcMode="spline" keySplines="0.42 0 0.58 1; 0.42 0 0.58 1; 0.42 0 0.58 1; 0.42 0 0.58 1"/>
+    </path>
+    <!-- Antenna -->
+    <path d="M45 15 Q35 5 30 8" stroke="#ff4d4d" stroke-width="3" stroke-linecap="round">
+      <animateTransform attributeName="transform" type="rotate"
+        values="0 37.5 11; -3 37.5 11; 3 37.5 11; 0 37.5 11" keyTimes="0; 0.25; 0.75; 1"
+        dur="2s" repeatCount="indefinite"
+        calcMode="spline" keySplines="0.42 0 0.58 1; 0.42 0 0.58 1; 0.42 0 0.58 1"/>
+    </path>
+    <path d="M75 15 Q85 5 90 8" stroke="#ff4d4d" stroke-width="3" stroke-linecap="round">
+      <animateTransform attributeName="transform" type="rotate"
+        values="0 82.5 11; -3 82.5 11; 3 82.5 11; 0 82.5 11" keyTimes="0; 0.25; 0.75; 1"
+        dur="2s" repeatCount="indefinite"
+        calcMode="spline" keySplines="0.42 0 0.58 1; 0.42 0 0.58 1; 0.42 0 0.58 1"/>
+    </path>
+    <!-- Sunglasses, over where the eyes are -->
+    <path d="M18 31 L30 30 M90 30 L102 31" stroke="#0b0d12" stroke-width="4" stroke-linecap="round"/>
+    <path d="M27 25 H93 V31 H27Z" fill="#0b0d12"/>
+    <path d="M29 28 H57 V37 C57 46 51 49 43 49 C34 49 29 45 29 37Z" fill="#0b0d12"/>
+    <path d="M63 28 H91 V37 C91 45 86 49 77 49 C69 49 63 46 63 37Z" fill="#0b0d12"/>
+    <!-- A glint crosses the lenses now and then -->
+    <g clip-path="url(#lenses)">
+      <path d="M38 26 L32 50 M44 26 L38 50 M72 26 L66 50 M78 26 L72 50" stroke="#00e5cc" stroke-width="3" opacity="0.75">
+        <animateTransform attributeName="transform" type="translate"
+          values="0 0; 0 0; 26 0; 0 0; 0 0" keyTimes="0; 0.6; 0.75; 0.9; 1"
+          dur="5s" repeatCount="indefinite"/>
+      </path>
+    </g>
+    <!-- A small, confident smile -->
+    <path d="M52 60 Q62 67 70 58" stroke="#050810" stroke-width="3" stroke-linecap="round"/>
+    <!-- Bow tie -->
+    <path d="M60 82 L41 72 Q38 82 41 92Z" fill="#0b0d12"/>
+    <path d="M60 82 L79 72 Q82 82 79 92Z" fill="#0b0d12"/>
+    <rect x="55" y="77" width="10" height="10" rx="3" fill="#00e5cc"/>
+  </g>
+</svg>

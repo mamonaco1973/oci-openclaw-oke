@@ -1,0 +1,14 @@
+beautifulsoup4
+httpx
+matplotlib
+numpy
+openpyxl
+pandas
+pymupdf
+pytest
+python-docx
+python-pptx
+reportlab
+requests
+tabulate
+xlsxwriter
